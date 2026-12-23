@@ -1,0 +1,33 @@
+name: assemble-morgantown-prt
+on:
+  push:
+    branches: [morgantown-prt-upload]
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Assemble and verify
+        run: |
+          set -euo pipefail
+          git fetch origin morgantown-prt-upload
+          mkdir -p /tmp/parts morgantown-prt
+          for i in 0 1 2; do git show origin/morgantown-prt-upload:_prt-parts/b64part$i.txt > /tmp/parts/$i; done
+          cat /tmp/parts/0 /tmp/parts/1 /tmp/parts/2 | base64 -d > morgantown-prt/index.html
+          echo "d0b8267cac002c28574502ec5f349482  morgantown-prt/index.html" | md5sum -c -
+          test "$(wc -c < morgantown-prt/index.html)" -eq 6872465
+      - name: Commit to main
+        run: |
+          set -euo pipefail
+          if git cat-file -e origin/main:morgantown-prt/index.html 2>/dev/null; then echo "already present"; exit 0; fi
+          git config user.name "Flux9000"
+          git config user.email "banditclawnode@gmail.com"
+          git add morgantown-prt/index.html
+          git diff --cached --stat
+          git commit -m "Add optimized Morgantown PRT 3D simulator at /morgantown-prt/"
+          git push origin HEAD:main
