@@ -1,0 +1,36 @@
+name: assemble-morgantown-prt-scenic
+on:
+  push:
+    branches: [morgantown-prt-scenic-upload]
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Assemble, verify and commit to main
+        run: |
+          set -euo pipefail
+          git fetch origin morgantown-prt-scenic-upload
+          for i in 0 1 2 3 4; do git show origin/morgantown-prt-scenic-upload:_prt-scenic-parts/scenic$i.txt | tr -d '\r\n'; done | base64 -d > /tmp/index.html
+          echo "955a33a421d1251eba483e81f524f646  /tmp/index.html" | md5sum -c -
+          test "$(wc -c < /tmp/index.html)" -eq 6575704
+          git config user.name "Flux9000"
+          git config user.email "banditclawnode@gmail.com"
+          for try in 1 2 3 4 5; do
+            git fetch origin main
+            git checkout -B main origin/main
+            mkdir -p morgantown-prt-scenic
+            cp /tmp/index.html morgantown-prt-scenic/index.html
+            git add morgantown-prt-scenic/index.html
+            if git diff --cached --quiet; then echo "already current"; exit 0; fi
+            test "$(git diff --cached --name-only)" = "morgantown-prt-scenic/index.html"
+            git commit -m "Add scenic-ride-only Morgantown PRT simulator at /morgantown-prt-scenic/"
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 3
+          done
+          exit 1
